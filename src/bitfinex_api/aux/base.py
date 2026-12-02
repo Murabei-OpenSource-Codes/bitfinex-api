@@ -111,59 +111,79 @@ class BitfinexAPIBaseMixin:
         """Build default request headers."""
         return {"accept": "application/json"}
 
-    def check_auth(self, authenticated: bool) -> None:
-        """Check if authentication is required."""
-        if authenticated:
-            is_auth_not_set = (
-                self._api_key is None or self._api_secret is None)
-            if is_auth_not_set:
-                msg = ("Authentication is required but API key and secret "
-                       "are not set.")
-                raise BitfinexAPIAuthenticationError(message=msg)
-        return None
+    def get_base_url(self, authenticated: bool) -> str:
+        """Resolve the REST host for public or authenticated calls.
+
+        Args:
+            authenticated (bool):
+                When True, credentials must be configured on the client.
+
+        Returns:
+            str:
+                Base URL ending with ``/v2/``.
+
+        Raises:
+            BitfinexAPIAuthenticationError:
+                When ``authenticated`` is True and API key or secret is
+                missing.
+            NotImplementedError:
+                When credentials are set but v2 request signing is not
+                implemented yet.
+        """
+        if not authenticated:
+            return self.PUBLIC_BASE_URL
+
+        is_auth_not_set = (
+            self._api_key is None or self._api_secret is None)
+        if is_auth_not_set:
+            msg = (
+                "Authentication is required but API key and secret "
+                "are not set.")
+            raise BitfinexAPIAuthenticationError(message=msg)
+
+        msg = (
+            "Authenticated Bitfinex API v2 requests are not implemented; "
+            "request signing is required.")
+        raise NotImplementedError(msg)
+        # return self.AUTH_BASE_URL
 
     @_RETRY_ON_NETWORK
-    def get(self, endpoint: str | None = None,
-            url: str | None = None, query_params: dict | None = None,
+    def get(self, endpoint: str, query_params: dict | None = None,
             authenticated: bool = False) -> Any:
         """Send a GET request and return the JSON body.
 
         Args:
-            endpoint (str | None):
+            endpoint (str):
                 Path joined onto the base URL.
-            url (str | None):
-                Full request URL when ``endpoint`` is omitted.
             query_params (dict | None):
                 Query string parameters.
             authenticated (bool):
-                When True, use the authenticated base URL and sign the
-                request (not yet implemented).
+                When True, raise until v2 request signing is implemented.
 
         Returns:
             Any:
                 Parsed JSON body (object or array).
 
         Raises:
-            ValueError:
-                When both ``endpoint`` and ``url`` are omitted.
+            BitfinexAPIAuthenticationError:
+                When ``authenticated`` is True and credentials are missing.
+            NotImplementedError:
+                When ``authenticated`` is True and signing is not implemented.
+            BitfinexAPIJSONDecodeError:
+                Error body is not JSON.
+            BitfinexAPITooManyRequestsError:
+                Rate limit (HTTP 429 / Bitfinex code 11010).
+            BitfinexAPIBitfinexInvalidParametersError:
+                Invalid parameters (HTTP 500 / code 10020).
             BitfinexAPIRequestError:
-                When the response status is not successful.
+                Other non-success HTTP responses.
         """
-        # Validate if authentication is set before making the request
-        self.check_auth(authenticated=authenticated)
-
-        if endpoint is None:
-            raise ValueError("Either endpoint or url must be provided.")
-
-        # Redirect to the appropriate base URL based on authentication status
-        # public and authenticated endpoints are handled on different
-        # sub-domains
-        base = self.AUTH_BASE_URL if authenticated else self.PUBLIC_BASE_URL
-        url = urljoin(base, endpoint)
+        base = self.get_base_url(authenticated=authenticated)
+        request_url = urljoin(base, endpoint)
         headers = self.build_headers()
 
         response = self.session.get(
-            url=url, params=query_params,
+            url=request_url, params=query_params,
             headers=headers, timeout=BITFINEX__REQUEST_TIMEOUT)
 
         # Raise an exception if the response status, using the Bitfinex
@@ -172,45 +192,44 @@ class BitfinexAPIBaseMixin:
         return response.json()
 
     @_RETRY_ON_NETWORK
-    def post(self, endpoint: str | None = None, url: str | None = None,
-             query_params: dict | None = None, data: dict | None = None,
-             authenticated: bool = False) -> Any:
+    def post(self, endpoint: str, query_params: dict | None = None,
+             data: dict | None = None, authenticated: bool = False) -> Any:
         """Send a POST request and return the JSON body.
 
         Args:
-            endpoint (str | None):
+            endpoint (str):
                 Path joined onto the base URL.
-            url (str | None):
-                Full request URL when ``endpoint`` is omitted.
             query_params (dict | None):
                 Query string parameters.
             data (dict | None):
                 JSON request body.
             authenticated (bool):
-                When True, use the authenticated base URL and sign the
-                request (not yet implemented).
+                When True, raise until v2 request signing is implemented.
 
         Returns:
             Any:
                 Parsed JSON body (object or array).
 
         Raises:
-            ValueError:
-                When both ``endpoint`` and ``url`` are omitted.
+            BitfinexAPIAuthenticationError:
+                When ``authenticated`` is True and credentials are missing.
+            NotImplementedError:
+                When ``authenticated`` is True and signing is not implemented.
+            BitfinexAPIJSONDecodeError:
+                Error body is not JSON.
+            BitfinexAPITooManyRequestsError:
+                Rate limit (HTTP 429 / Bitfinex code 11010).
+            BitfinexAPIBitfinexInvalidParametersError:
+                Invalid parameters (HTTP 500 / code 10020).
             BitfinexAPIRequestError:
-                When the response status is not successful.
+                Other non-success HTTP responses.
         """
-        self.check_auth(authenticated=authenticated)
-
-        if endpoint is None:
-            raise ValueError("Either endpoint or url must be provided.")
-
-        base = self.AUTH_BASE_URL if authenticated else self.PUBLIC_BASE_URL
-        url = urljoin(base, endpoint)
+        base = self.get_base_url(authenticated=authenticated)
+        request_url = urljoin(base, endpoint)
         headers = self.build_headers()
 
         response = self.session.post(
-            url=url,
+            url=request_url,
             params=query_params,
             json=data,
             headers=headers,

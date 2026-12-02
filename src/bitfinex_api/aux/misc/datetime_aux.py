@@ -4,8 +4,17 @@ import pandas as pd
 from pandas import Timestamp
 
 
-def datetime_to_epoch_ms(value: datetime.datetime) -> int:
-    """UTC epoch milliseconds for Bitfinex ``start`` / ``end`` query params."""
+def datetime_to_epoch_ms(value: datetime.datetime | Timestamp) -> int:
+    """UTC epoch milliseconds for Bitfinex ``start`` / ``end`` query params.
+
+    Args:
+        value (datetime.datetime | Timestamp):
+            Instant converted to UTC before scaling to milliseconds.
+
+    Returns:
+        int:
+            Epoch milliseconds.
+    """
     # Convert the value to a datetime.datetime object if it is a Timestamp
     # to latter extract the milliseconds.
     if isinstance(value, Timestamp):
