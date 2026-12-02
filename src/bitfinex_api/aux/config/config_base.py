@@ -13,7 +13,16 @@ class BitfinexAPIConfigBaseMixin:
     """Valid markets for ``pub:list:pair`` segments."""
 
     def validate_market(self, market: str) -> None:
-        """Validate the market."""
+        """Validate a ``pub:list:pair`` market segment.
+
+        Args:
+            market (str):
+                One of ``VALID_MARKETS``.
+
+        Raises:
+            BitfinexAPIInvalidParametersError:
+                When ``market`` is not supported.
+        """
         if market not in self.VALID_MARKETS:
             raise BitfinexAPIInvalidParametersError(
                 message="Invalid market: {market}. Expected one of {choices}.",

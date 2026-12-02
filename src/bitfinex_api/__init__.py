@@ -7,7 +7,8 @@ Import the client from ``bitfinex_api.data``::
     client = BitfinexAPI()
     client.get(endpoint="tickers", query_params={"symbols": "ALL"})
 
-Optional ``api_key`` and ``api_secret`` enable authenticated calls.
+Optional ``api_key`` and ``api_secret`` are stored for future signed calls;
+``authenticated=True`` raises until v2 signing is implemented.
 Request timeout and retries come from ``bitfinex_api.config``.
 """
 from bitfinex_api.data import BitfinexAPI

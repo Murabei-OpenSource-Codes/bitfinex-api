@@ -3,6 +3,22 @@ import requests
 from typing import Any
 
 
+def _format_api_error_body(response_payload: Any) -> str:
+    """Human-readable error text from a parsed Bitfinex HTTP error body.
+
+    Args:
+        response_payload (Any):
+            JSON body after ``response.json()`` on a failed call.
+
+    Returns:
+        str:
+            Message suitable for exception templates keyed by ``error``.
+    """
+    if isinstance(response_payload, list) and len(response_payload) == 3:
+        return str(response_payload[2])
+    return str(response_payload)
+
+
 class BitfinexAPIError(Exception):
     """Base exception for Bitfinex API client errors.
 
@@ -72,7 +88,24 @@ class BitfinexAPIRequestError(BitfinexAPIError):
     @classmethod
     def raise_by_code(cls, response: requests.Response,
                       response_payload: list | Any | None = None) -> None:
-        """Raise when the response status is not successful."""
+        """Raise this exception when filters match the HTTP response.
+
+        Args:
+            response (requests.Response):
+                Failed HTTP response (``response.ok`` is false).
+            response_payload (list | Any | None):
+                Parsed JSON body; defaults to empty list when ``None``.
+
+        Returns:
+            None:
+                When status or Bitfinex code filters do not match.
+
+        Raises:
+            NotImplementedError:
+                When the subclass has no status or code filters.
+            cls:
+                When HTTP status and Bitfinex code filters match the payload.
+        """
         is_both_none = (
             cls.response_status_code is None and
             cls.bitfinex_error_code is None)
@@ -140,7 +173,7 @@ class BitfinexAPIJSONDecodeError(BitfinexAPIRequestError):
 
 
 class BitfinexAPIBitfinexInvalidParametersError(BitfinexAPIRequestError):
-    """Exception for too many requests errors."""
+    """Exception for Bitfinex invalid-parameter API errors (500 / 10020)."""
 
     response_status_code = [500]
     """The HTTP status code of the response."""
@@ -148,7 +181,7 @@ class BitfinexAPIBitfinexInvalidParametersError(BitfinexAPIRequestError):
     """The Bitfinex error code of the response."""
 
     message_template: str = (
-        "Too many requests for {url}: {bitfinex_error_message}")
+        "Invalid parameters for {url}: {bitfinex_error_message}")
     """The message template for the exception."""
 
 
@@ -243,8 +276,9 @@ class BitfinexAPIRequestTreatment:
             temp_exception.raise_by_code(
                 response=response, response_payload=response_payload)
 
+        error_text = _format_api_error_body(response_payload)
         raise BitfinexAPIRequestError(
             message=BitfinexAPIRequestError.message_template,
             payload={
-                "url": response.url,
-                "error": response.text})
+                "url": response.url, "error": error_text,
+                "response_body": response_payload})
