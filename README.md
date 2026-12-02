@@ -51,6 +51,7 @@ client = BitfinexAPI(api_key="...", api_secret="...")
 | `BITFINEX__REQUEST_TIMEOUT` | `60` | Seconds per HTTP request |
 | `BITFINEX__REQUEST_MAX_ATTEMPTS` | `5` | Max retries on network errors |
 | `BITFINEX__REQUEST_RETRY_MIN_WAIT` | `0.5` | Seconds between retries |
+| `BITFINEX__REQUEST_RATE_LIMIT_RETRY_WAIT` | `60` | Seconds before retry on HTTP 429 / rate limit |
 | `BITFINEX__PROXY_URL` | _(unset)_ | Optional HTTP(S) proxy |
 
 ### Integration tests

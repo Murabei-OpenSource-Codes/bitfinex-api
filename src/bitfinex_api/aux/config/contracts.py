@@ -21,11 +21,11 @@ class PairSymbolsContract(BaseModel):
       description=(
          "The pair symbol of the pair."))
     """The pair symbol of the pair."""
-    base: str = Field(
+    base_api_symbol: str = Field(
       description=(
          "The base asset of the pair."))
     """The base asset of the pair."""
-    quote: str = Field(
+    quote_api_symbol: str = Field(
       description=(
          "The quote asset of the pair."))
     """The quote asset of the pair."""

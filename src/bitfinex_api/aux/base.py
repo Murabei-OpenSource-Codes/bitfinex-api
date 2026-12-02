@@ -1,49 +1,72 @@
 """Bitfinex REST API HTTP client base."""
 import requests
 from typing import Any
-from urllib.parse import urljoin
 from loguru import logger
+from urllib.parse import urljoin
 from tenacity import (
-    RetryCallState, retry, retry_if_exception_type,
-    stop_after_attempt, wait_fixed,)
+    RetryCallState, retry, retry_if_exception_type, stop_after_attempt)
+from tenacity.wait import wait_base
 
+
+# Local imports
 from bitfinex_api.config import (
-    BITFINEX__PROXY_URL,
-    BITFINEX__REQUEST_MAX_ATTEMPTS,
-    BITFINEX__REQUEST_RETRY_MIN_WAIT,
-    BITFINEX__REQUEST_TIMEOUT,)
+    BITFINEX__PROXY_URL, BITFINEX__REQUEST_MAX_ATTEMPTS,
+    BITFINEX__REQUEST_RATE_LIMIT_RETRY_WAIT, BITFINEX__REQUEST_RETRY_MIN_WAIT,
+    BITFINEX__REQUEST_TIMEOUT)
 from bitfinex_api.exceptions import (
-    BitfinexAPIRequestTreatment, BitfinexAPIAuthenticationError)
+    BitfinexAPIAuthenticationError, BitfinexAPIRequestTreatment,
+    BitfinexAPITooManyRequestsError)
 
 
-RETRY_ERRORS = (requests.ConnectionError, requests.Timeout)
-"""Tuple of errors to retry on."""
+RETRY_ERRORS = (
+    requests.ConnectionError,
+    requests.Timeout,
+    BitfinexAPITooManyRequestsError,
+)
+"""Exception types that trigger a retried HTTP call."""
+
+
+class _WaitByExceptionType(wait_base):
+    """Network errors use short backoff; rate limits use env wait."""
+
+    def __call__(self, retry_state: RetryCallState) -> float:
+        outcome = retry_state.outcome
+        if outcome is not None and outcome.failed:
+            exc = outcome.exception()
+            if isinstance(exc, BitfinexAPITooManyRequestsError):
+                return BITFINEX__REQUEST_RATE_LIMIT_RETRY_WAIT
+        return BITFINEX__REQUEST_RETRY_MIN_WAIT
 
 
 def _log_retry_before_sleep(retry_state: RetryCallState) -> None:
-    """Log a network failure before sleeping for the next attempt."""
+    """Log a failure before sleeping for the next attempt."""
     outcome = retry_state.outcome
     if outcome is None or not outcome.failed:
         return
     exc = outcome.exception()
     fn_name = retry_state.fn.__name__
+    if isinstance(exc, BitfinexAPITooManyRequestsError):
+        wait_s = BITFINEX__REQUEST_RATE_LIMIT_RETRY_WAIT
+        reason = "rate limit"
+    else:
+        wait_s = BITFINEX__REQUEST_RETRY_MIN_WAIT
+        reason = "network"
     msg = (
-        "Bitfinex API {fn_name} failed ({error_type}): {error}. "
-        "Attempt {attempt}/{max_attempts}, retrying").format(
-            fn_name=fn_name,
-            error_type=type(exc).__name__,
-            error=exc,
-            attempt=retry_state.attempt_number,
-            max_attempts=BITFINEX__REQUEST_MAX_ATTEMPTS)
-    logger.warning(msg)
+        "Bitfinex API {fn_name} failed ({reason}, {error_type}): {error}. "
+        "Attempt {attempt}/{max_attempts}, sleeping {wait_s}s")
+    logger.warning(
+        msg, fn_name=fn_name, reason=reason, error_type=type(exc).__name__,
+        error=exc, attempt=retry_state.attempt_number,
+        max_attempts=BITFINEX__REQUEST_MAX_ATTEMPTS, wait_s=wait_s)
 
 
 _RETRY_ON_NETWORK = retry(
     retry=retry_if_exception_type(RETRY_ERRORS),
     stop=stop_after_attempt(BITFINEX__REQUEST_MAX_ATTEMPTS),
-    wait=wait_fixed(BITFINEX__REQUEST_RETRY_MIN_WAIT),
+    wait=_WaitByExceptionType(),
     reraise=True,
-    before_sleep=_log_retry_before_sleep)
+    before_sleep=_log_retry_before_sleep,
+)
 
 
 class BitfinexAPIBaseMixin:

@@ -1,13 +1,7 @@
 """Bitfinex trade-candle endpoints."""
-from bitfinex_api.aux.candles.candles import (
-    BitfinexAPICandlesMixin,
-    bitfinex_candle_period_to_ms,
-    build_hist_query_params,
-)
+from bitfinex_api.aux.candles.candles import BitfinexAPICandlesMixin
 
 
 __all__ = [
     "BitfinexAPICandlesMixin",
-    "bitfinex_candle_period_to_ms",
-    "build_hist_query_params",
 ]

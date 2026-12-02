@@ -1,53 +1,54 @@
-# """Unit and live tests for candle mixin."""
-# import unittest
-
-# from bitfinex_api.aux.candles.candles import (
-#     bitfinex_candle_period_to_ms,
-#     build_hist_query_params,
-# )
-
-
-# class TestCandleContracts(unittest.TestCase):
-#     """Candle period and query helpers."""
-
-#     def test_candle_period_to_ms(self) -> None:
-#         """Map common Bitfinex periods to milliseconds."""
-#         self.assertEqual(bitfinex_candle_period_to_ms("1h"), 3_600_000)
-#         self.assertEqual(bitfinex_candle_period_to_ms("1D"), 86_400_000)
-
-#     def test_build_hist_query_params_empty(self) -> None:
-#         """Omitted bounds yield None."""
-#         self.assertIsNone(build_hist_query_params())
-
-#     def test_build_hist_query_params_full(self) -> None:
-#         """All query keys are included when set."""
-#         params = build_hist_query_params(
-#             start_ms=1, end_ms=2, limit=10, sort=1)
-#         self.assertEqual(params, {
-#             "start": 1,
-#             "end": 2,
-#             "limit": 10,
-#             "sort": 1,
-#         })
+"""Unit and live tests for candle mixin."""
+import datetime
+import unittest
+import pandas as pd
+from bitfinex_api import BitfinexAPI
+from bitfinex_api.exceptions import (
+    BitfinexAPIBitfinexInvalidParametersError)
 
 
-# class TestCandlesLive(unittest.TestCase):
-#     """Live candle call against the public API."""
+class TestCandlesLive(unittest.TestCase):
+    """Live candle calls against the public API."""
 
-#     def test_get_candles_limit(self) -> None:
-#         """Fetch one candle bar for tBTCUSD."""
-#         from bitfinex_api import BitfinexAPI
+    def test_get_candles_limit(self) -> None:
+        """Fetch one candle bar for tBTCUSD."""
+        client = BitfinexAPI()
+        frame = client.get_trade_candles(
+            base_symbol="BTC", quote_symbol="USD",
+            period="1h", start_delta=datetime.timedelta(days=30),
+            start_datetime=None, end_datetime=None,
+            limit=100)
+        self.assertIn("time", frame.columns)
+        self.assertGreater(len(frame), 0)
 
-#         client = BitfinexAPI()
-#         envelope = client.get_candles(
-#             symbol="tBTCUSD",
-#             period="1h",
-#             limit=1,
-#         )
-#         self.assertEqual(envelope["endpoint"], "candles")
-#         self.assertEqual(envelope["par"], "tBTCUSD")
-#         body = envelope["body"]
-#         self.assertIsInstance(body, list)
-#         self.assertGreaterEqual(len(body), 1)
-#         row = body[0]
-#         self.assertEqual(len(row), 6)
+    def test_get_candles_start_end_datetime(self) -> None:
+        """Fetch one candle bar for tBTCUSD."""
+        client = BitfinexAPI()
+        frame = client.get_trade_candles(
+            base_symbol="BTC",
+            quote_symbol="USD",
+            period="1h",
+            start_delta=None,
+            start_datetime=datetime.datetime(2025, 12, 1),
+            end_datetime=datetime.datetime(2026, 1, 1),
+            limit=100)
+        self.assertIn("time", frame.columns)
+        self.assertGreater(len(frame), 0)
+
+        self.assertEqual(
+            frame['time'].min(),
+            pd.to_datetime("2025-12-01", utc=True))
+        self.assertEqual(
+            frame['time'].max(),
+            pd.to_datetime("2026-01-01", utc=True))
+
+    def test_get_candles_empty(self) -> None:
+        """Fetch one candle bar for tBTCUSD."""
+        client = BitfinexAPI()
+        start_datetime = datetime.datetime.now() + datetime.timedelta(days=1)
+        end_datetime = start_datetime + datetime.timedelta(days=1)
+        with self.assertRaises(BitfinexAPIBitfinexInvalidParametersError):
+            client.get_trade_candles(
+                base_symbol="BTC", quote_symbol="USD",
+                period="1h", start_delta=None, start_datetime=start_datetime,
+                end_datetime=end_datetime, limit=100)

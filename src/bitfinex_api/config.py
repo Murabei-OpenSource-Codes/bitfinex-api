@@ -87,3 +87,8 @@ BITFINEX__REQUEST_MAX_ATTEMPTS: int = _positive_int(
 BITFINEX__REQUEST_RETRY_MIN_WAIT: float = _positive_float(
     "BITFINEX__REQUEST_RETRY_MIN_WAIT", 0.5)
 """Minimum wait time between HTTP attempts in seconds."""
+
+# Add one second to avoid rate limit, the limit is exactly one minute.
+BITFINEX__REQUEST_RATE_LIMIT_RETRY_WAIT: float = _positive_float(
+    "BITFINEX__REQUEST_RATE_LIMIT_RETRY_WAIT", 61.0)
+"""Sleep before retry on ``BitfinexAPITooManyRequestsError`` (seconds)."""

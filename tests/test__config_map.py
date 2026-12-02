@@ -1,4 +1,7 @@
-"""Live tests for config mixin."""
+"""Live tests for config mixin.
+
+# TODO: The results still not matching the expected ones.
+"""
 import math
 import unittest
 from bitfinex_api import BitfinexAPI
@@ -97,22 +100,12 @@ class TestConfigMixin(unittest.TestCase):
         self.assertIsInstance(rails, list)
         self.assertIn("BITCOIN", rails)
 
-    def test_api_symbol_with_labels(self) -> None:
-        """Merged sym + label map fills complement names where needed."""
-        client = BitfinexAPI()
-        merged = client.api_symbol_with_labels()
-        self.assertIn("name", merged.columns)
-        self.assertIn("currency_symbol", merged.columns)
-        alg = merged.loc[merged["api_symbol"] == "ALG"].iloc[0]
-        self.assertEqual(alg["name"], "Algorand")
-        eth2p = merged.loc[merged["api_symbol"] == "ETH2P", "name"]
-        self.assertEqual(eth2p.iloc[0], "Ethereum 2.0 Pending")
-
     def test_map_api_symbol_all(self) -> None:
         """Unified map: one row per sym code, derivatives keep original key."""
         client = BitfinexAPI()
         sym_map = client.map_api_currency_symbol()
         merged = client.map_api_symbol_all()
+
         expected_columns = {
             "api_symbol",
             "currency_symbol",
@@ -135,3 +128,11 @@ class TestConfigMixin(unittest.TestCase):
         self.assertEqual(btcf0["underlying_api_symbol"], "BTC")
         self.assertEqual(btcf0["name"], "Bitcoin")
         self.assertIn("BITCOIN", btcf0["currency_withdrawal_methods"])
+        alg = merged.loc[merged["api_symbol"] == "ALG"].iloc[0]
+        self.assertEqual(alg["name"], "Algorand")
+        self.assertIsInstance(alg["currency_explorer_url_list"], list)
+        self.assertGreater(len(alg["currency_explorer_url_list"]), 0)
+        test_algo = merged.loc[merged["api_symbol"] == "TESTALGO"].iloc[0]
+        self.assertIsInstance(test_algo["currency_explorer_url_list"], list)
+        eth2p = merged.loc[merged["api_symbol"] == "ETH2P", "name"]
+        self.assertEqual(eth2p.iloc[0], "Ethereum 2.0 Pending")

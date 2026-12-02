@@ -95,8 +95,8 @@ class TreatmentPairSymbols:
                 instrument=instrument,
                 trading_prefix=trading_prefix,
                 pair=legs,
-                base=base,
-                quote=quote)
+                base_api_symbol=base,
+                quote_api_symbol=quote)
 
         quotes = sorted({
             code.strip().upper()
@@ -120,8 +120,8 @@ class TreatmentPairSymbols:
                     instrument=instrument,
                     trading_prefix=trading_prefix,
                     pair=legs,
-                    base=base,
-                    quote=quote)
+                    base_api_symbol=base,
+                    quote_api_symbol=quote)
 
         msg = "Could not split pair into base and quote: {pair}"
         logger.warning(msg, pair=instrument)
