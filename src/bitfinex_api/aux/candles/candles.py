@@ -27,9 +27,14 @@ class BitfinexAPICandlesMixin:
         "mts", "open", "close", "high", "low", "volume",]
     """Columns in the candle response."""
 
-    CANDLE_COLUMNS = [
+    CANDLE_PAGE_COLUMNS = [
         "time", "open", "close", "high", "low", "volume",]
     """Columns in the candle response."""
+
+    CANDLE_COLUMNS = [
+        "time", "base_symbol", "quote_symbol", "open", "close", "high",
+        "low", "volume",]
+    """Columns in the final candle dataframe."""
 
     def validate_time_args(self, start_delta: datetime.timedelta | None,
                            start_datetime: Timestamp | datetime.datetime | str | None, # NOQA
@@ -168,9 +173,12 @@ class BitfinexAPICandlesMixin:
         path = path_template.format(
             period=period, symbol=trading_symbol)
 
-        return self._fetch_candles_paginated(
+        trade_response = self._fetch_candles_paginated(
             path=path, start_ms=start_ms,
             end_ms=end_ms, limit=limit)
+        trade_response['base_symbol'] = base_symbol
+        trade_response['quote_symbol'] = quote_symbol
+        return trade_response.loc[:, self.CANDLE_COLUMNS]
 
     def _fetch_candles_paginated(self, path: str,
                                  start_ms: int, end_ms: int, limit: int,
@@ -228,7 +236,7 @@ class BitfinexAPICandlesMixin:
 
         frames = [frame for frame in all_candles if not frame.empty]
         if len(frames) == 0:
-            return pd.DataFrame(columns=self.CANDLE_COLUMNS)
+            return pd.DataFrame(columns=self.CANDLE_PAGE_COLUMNS)
 
         # Remove candles after the end_ms
         all_data = pd.concat(frames, ignore_index=True)
@@ -239,4 +247,4 @@ class BitfinexAPICandlesMixin:
         all_data["time"] = epoch_ms_to_timestamp(all_data["mts"])
 
         # Return the data in the correct columns
-        return all_data.loc[:, self.CANDLE_COLUMNS]
+        return all_data.loc[:, self.CANDLE_PAGE_COLUMNS]

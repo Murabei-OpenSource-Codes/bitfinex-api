@@ -6,7 +6,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 The version is the package tag produced by `build.sh` (beta tags on
 branches other than `main`).
 
-## [0.0.2]
+## [Unreleased]
+
+## [0.0.3] - 2026-12-02
+
+### Changed
+
+- ``get_trade_candles`` — ``CANDLE_COLUMNS`` includes ``base_symbol`` and
+  ``quote_symbol`` on every row.
+
+## [0.0.2] - 2026-12-02
 
 ### Added
 

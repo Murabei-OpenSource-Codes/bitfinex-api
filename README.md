@@ -135,6 +135,8 @@ frame = client.get_trade_candles(
 | Column | Type (typical) | Description |
 |--------|----------------|-------------|
 | ``time`` | UTC timestamp | Bar open time |
+| ``base_symbol`` | str | Request base code (e.g. ``BTC``) |
+| ``quote_symbol`` | str | Request quote code (e.g. ``USD``) |
 | ``open`` | float | Open |
 | ``close`` | float | Close |
 | ``high`` | float | High |
@@ -168,7 +170,10 @@ frame = client.get_trade_candles(
     limit=100,
 )
 assert list(frame.columns) == [
-    "time", "open", "close", "high", "low", "volume"]
+    "time", "base_symbol", "quote_symbol",
+    "open", "close", "high", "low", "volume"]
+assert (frame["base_symbol"] == "BTC").all()
+assert (frame["quote_symbol"] == "USD").all()
 assert frame["time"].min() == pd.Timestamp("2025-12-01", tz="UTC")
 ```
 
